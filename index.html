@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#176b55">
+  <meta name="description" content="A simple 365-day savings challenge tracker.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <title>365 Savings Challenge</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#18332c;background:#f3f8f5}
+    *{box-sizing:border-box} body{margin:0;padding:22px 14px 40px}
+    main{max-width:760px;margin:auto}
+    header{background:#176b55;color:white;padding:25px 22px;border-radius:22px}
+    h1{font-size:clamp(1.7rem,6vw,2.35rem);margin:0 0 7px}
+    header p{margin:0;opacity:.9}
+    .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+    .card{background:white;border:1px solid #e1ebe5;border-radius:16px;padding:15px}
+    .label{font-size:.82rem;color:#63766e}.value{font-size:1.45rem;font-weight:750;margin-top:4px}
+    .progress-wrap{background:#dce9e2;border-radius:20px;height:12px;overflow:hidden;margin-top:12px}
+    #progress{height:100%;width:0;background:#39a77e;transition:width .2s}
+    .section{background:white;border:1px solid #e1ebe5;border-radius:18px;padding:16px;margin-top:14px}
+    .section h2{font-size:1.1rem;margin:0 0 12px}
+    .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+    .day{border:1px solid #dce7e0;background:#f8fbf9;border-radius:12px;padding:9px 3px;text-align:center;color:#23463b;cursor:pointer;min-height:64px}
+    .day strong{display:block;font-size:.98rem}.day small{font-size:.72rem;color:#61766c}
+    .day.done{background:#dff4e9;border-color:#6ab891;color:#145a3d}
+    .day:focus-visible,button:focus-visible{outline:3px solid #e4a83a;outline-offset:2px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    button.action{border:0;border-radius:11px;padding:11px 14px;background:#176b55;color:white;font-weight:650;cursor:pointer}
+    button.secondary{background:#e7f0eb;color:#214d3d}
+    .hint{font-size:.86rem;color:#62756c;line-height:1.5}
+    @media(min-width:560px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.days{grid-template-columns:repeat(10,minmax(0,1fr))}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>365 Savings Challenge</h1>
+    <p>Save ₹1 on Day 1, ₹2 on Day 2 … ₹365 on Day 365.</p>
+  </header>
+  <section class="stats" aria-label="Savings summary">
+    <div class="card"><div class="label">Total saved</div><div class="value" id="saved">₹0</div></div>
+    <div class="card"><div class="label">Days completed</div><div class="value" id="count">0 / 365</div></div>
+    <div class="card"><div class="label">Amount remaining</div><div class="value" id="remaining">₹66,795</div></div>
+    <div class="card"><div class="label">Progress</div><div class="value" id="percent">0%</div></div>
+  </section>
+  <div class="card">
+    <div class="label">Overall progress</div>
+    <div class="progress-wrap"><div id="progress"></div></div>
+  </div>
+  <section class="section">
+    <h2>Your challenge days</h2>
+    <p class="hint">Tap a day when you have saved that day's amount. Tap it again to undo.</p>
+    <div class="days" id="days"></div>
+    <div class="toolbar">
+      <button class="action secondary" id="export">Download backup</button>
+      <button class="action secondary" id="import">Restore backup</button>
+      <button class="action" id="reset">Reset progress</button>
+      <input id="file" type="file" accept="application/json" hidden>
+    </div>
+    <p class="hint">Your progress is stored on this device's browser. Download a backup before changing phones or clearing browser data.</p>
+  </section>
+  <p class="hint" style="text-align:center;margin-top:18px">Challenge target: ₹66,795 • Your pace, your progress.</p>
+</main>
+<script>
+const TOTAL=365, TARGET=66795, KEY="savings365-completed";
+let completed=new Set();
+try{completed=new Set(JSON.parse(localStorage.getItem(KEY)||"[]").filter(n=>Number.isInteger(n)&&n>=1&&n<=TOTAL));}catch{}
+const days=document.getElementById("days");
+function money(n){return "₹"+n.toLocaleString("en-IN")}
+function save(){localStorage.setItem(KEY,JSON.stringify([...completed]));renderStats()}
+function renderStats(){
+  const count=completed.size, saved=[...completed].reduce((a,n)=>a+n,0), pct=Math.round(saved/TARGET*100);
+  document.getElementById("saved").textContent=money(saved);
+  document.getElementById("count").textContent=`${count} / ${TOTAL}`;
+  document.getElementById("remaining").textContent=money(TARGET-saved);
+  document.getElementById("percent").textContent=pct+"%";
+  document.getElementById("progress").style.width=pct+"%";
+}
+function renderDays(){
+  const frag=document.createDocumentFragment();
+  for(let n=1;n<=TOTAL;n++){
+    const b=document.createElement("button"); b.type="button"; b.className="day"+(completed.has(n)?" done":"");
+    b.setAttribute("aria-pressed",String(completed.has(n)));
+    b.innerHTML=`<strong>Day ${n}</strong><small>${money(n)}</small>`;
+    b.addEventListener("click",()=>{completed.has(n)?completed.delete(n):completed.add(n);save();renderDays()});
+    frag.appendChild(b);
+  }
+  days.replaceChildren(frag);renderStats();
+}
+document.getElementById("export").addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify({challenge:"365-savings",completed:[...completed]},null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="365-savings-backup.json";a.click();URL.revokeObjectURL(a.href);
+});
+document.getElementById("import").addEventListener("click",()=>document.getElementById("file").click());
+document.getElementById("file").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const data=JSON.parse(await f.text());if(data.challenge!=="365-savings"||!Array.isArray(data.completed))throw Error();
+    completed=new Set(data.completed.filter(n=>Number.isInteger(n)&&n>=1&&n<=TOTAL));save();renderDays();alert("Backup restored.");
+  }catch{alert("That backup file could not be read.");}e.target.value="";
+});
+document.getElementById("reset").addEventListener("click",()=>{
+  if(confirm("Reset all 365 days? This cannot be undone unless you have a backup.")){completed.clear();save();renderDays();}
+});
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./service-worker.js").catch(()=>{});
+renderDays();
+</script>
+</body>
+</html>
